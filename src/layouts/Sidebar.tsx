@@ -83,7 +83,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
 
   return (
     <aside
-      className="hidden lg:flex flex-col py-4 my-auto h-[88%] rounded-3xl shrink-0 transition-all duration-300"
+      className="hidden lg:flex flex-col py-4 h-full rounded-3xl shrink-0 transition-all duration-300"
       style={{
         width: collapsed ? '64px' : '200px',
         background: 'var(--color-sidebar)',
