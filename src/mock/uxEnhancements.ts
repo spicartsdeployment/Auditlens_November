@@ -26,10 +26,32 @@ export const MOCK_SENT_DOCS = [
 ]
 
 export const MOCK_DOC_TEMPLATES = [
+  {
+    id: 't-engagement',
+    name: 'Draft Engagement Letter — Registered Valuer',
+    category: 'Engagement',
+    description: 'Draft engagement letter for accepting assignment as a Registered Valuer.',
+    file: '/templates/engagement-letter-registered-valuer.pdf',
+    kind: 'pdf' as const,
+  },
+  {
+    id: 't-tds-wb',
+    name: 'Workbook-wise TDS Deduction Format',
+    category: 'TDS',
+    description: 'Excel workbook for recording TDS deductions by workbook / deductee.',
+    file: '/templates/workbookwise-tds-deduction-format.xlsx',
+    kind: 'xlsx' as const,
+  },
+  {
+    id: 't-drc01',
+    name: 'Form DRC-01 (29 Mar 2019)',
+    category: 'GST',
+    description: 'GST Form DRC-01 — show cause notice under section 73 / 74.',
+    file: '/templates/form-drc-01-29mar2019.pdf',
+    kind: 'pdf' as const,
+  },
   { id: 't1', name: 'Client Document Request', category: 'Correspondence', description: 'Standard list of documents requested from a client for GST / TDS / audit.' },
-  { id: 't2', name: 'Engagement Letter (Draft)', category: 'Audit', description: 'Draft engagement letter for statutory or tax audit. Not a legally approved form.' },
   { id: 't3', name: 'GST Notice Cover Note', category: 'Notices', description: 'Internal cover note summarising a GST notice for client review.' },
-  { id: 't4', name: 'TDS Deductee Follow-up', category: 'TDS', description: 'Follow-up letter requesting missing PAN / challan details.' },
 ]
 
 export const MOCK_CHECKLISTS = [
@@ -58,6 +80,109 @@ export const MOCK_CHECKLISTS = [
       { name: 'Bank statements (12 months)', required: true, received: true, ref: 'Bank Statement Apr 2026.pdf' },
       { name: 'Fixed asset register', required: true, received: false },
       { name: 'Related party list', required: false, received: false },
+    ],
+  },
+]
+
+/** Mandatory client pack for any filing type — shown to CA Admin and Article. */
+export const MOCK_DEFAULT_CHECKLISTS = [
+  {
+    id: 'def-common',
+    filing: 'All filings — mandatory client pack',
+    items: [
+      { name: 'PAN / GSTIN / TAN copies', received: true },
+      { name: 'Board / proprietor authorisation letter', received: true },
+      { name: 'Latest bank statements', received: false },
+      { name: 'Books of account / trial balance', received: false },
+      { name: 'Previous period acknowledgements', received: true },
+    ],
+  },
+  {
+    id: 'def-gst',
+    filing: 'GST return (GSTR-1 / 3B / 9 — any type)',
+    items: [
+      { name: 'Sales register (B2B + B2C)', received: true },
+      { name: 'Purchase register & ITC working', received: false },
+      { name: 'E-invoice / e-way bill JSON', received: false },
+      { name: 'HSN summary', received: true },
+      { name: 'Portal login OTP access', received: true },
+    ],
+  },
+  {
+    id: 'def-tds',
+    filing: 'TDS return (24Q / 26Q / 27Q — any type)',
+    items: [
+      { name: 'Deductee master with PAN', received: true },
+      { name: 'Challan details (BSR, serial, date)', received: false },
+      { name: 'Salary / payment workings', received: false },
+      { name: 'TAN login access', received: true },
+    ],
+  },
+  {
+    id: 'def-audit',
+    filing: 'Audit engagement (statutory / tax / internal)',
+    items: [
+      { name: 'Trial balance', received: true },
+      { name: 'Balance sheet & P&L', received: false },
+      { name: 'Fixed asset register', received: false },
+      { name: 'Bank confirmations', received: false },
+      { name: 'Related party listing', received: true },
+    ],
+  },
+]
+
+export const MOCK_WORKITEM_CHECKLISTS = [
+  {
+    id: 'w1',
+    title: 'GST SCN — Excess ITC',
+    client: 'Sunrise Textiles',
+    items: [
+      { name: 'SCN PDF from portal', status: 'received' as const },
+      { name: 'GSTR-2B for the notice period', status: 'missing' as const },
+      { name: 'Purchase invoices supporting ITC', status: 'missing' as const },
+      { name: 'Reply draft annexures', status: 'received' as const },
+    ],
+  },
+  {
+    id: 'w6',
+    title: 'Statutory Audit FY 2025-26',
+    client: 'Green Pharma',
+    items: [
+      { name: 'Trial balance', status: 'received' as const },
+      { name: 'Balance sheet', status: 'missing' as const },
+      { name: 'P&L statement', status: 'missing' as const },
+      { name: 'Bank statements (12 months)', status: 'received' as const },
+      { name: 'Stock statement', status: 'missing' as const },
+    ],
+  },
+  {
+    id: 'w7',
+    title: 'GSTR-1 — April 2026',
+    client: 'Redwood Constructions',
+    items: [
+      { name: 'Sales register', status: 'received' as const },
+      { name: 'B2B invoice summary', status: 'received' as const },
+      { name: 'HSN summary', status: 'received' as const },
+    ],
+  },
+  {
+    id: 'w11',
+    title: 'Bank Statements — FY 2025-26',
+    client: 'Apex Auto Parts',
+    items: [
+      { name: 'HDFC current account — 6 months', status: 'missing' as const },
+      { name: 'SBI CC account — 6 months', status: 'missing' as const },
+      { name: 'Bank reconciliation', status: 'missing' as const },
+    ],
+  },
+  {
+    id: 'w9',
+    title: 'TDS 138-TDS — Q4 FY 2025-26',
+    client: 'Green Pharma',
+    items: [
+      { name: 'Salary register', status: 'received' as const },
+      { name: 'Form 16 workings', status: 'received' as const },
+      { name: 'Challan verification', status: 'received' as const },
     ],
   },
 ]

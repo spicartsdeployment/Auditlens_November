@@ -49,7 +49,7 @@ export function TopBar({ alertCount = 0 }: TopBarProps) {
   const clearAuth = useAuthStore(s => s.clearAuth)
   const toggleMenu = useMobileMenuStore(s => s.toggle)
   const { theme, toggle: toggleTheme } = useThemeStore()
-  const { isSuperAdmin, isAdmin } = usePermission()
+  const { isSuperAdmin, isAdmin, isClient } = usePermission()
   const navigate = useNavigate()
   const [quickOpen, setQuickOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
@@ -63,8 +63,8 @@ export function TopBar({ alertCount = 0 }: TopBarProps) {
   }, [calEvents, user?.id])
   const notifCount = dueReminders.length + (isSuperAdmin() ? pendingReq.length : 0) + alertCount
 
-  const actions = isSuperAdmin() ? SA_ACTIONS : isAdmin() ? ADMIN_ACTIONS : ARTICLE_ACTIONS
-  const roleName = user?.role === 'super_admin' ? 'Super Admin' : user?.role === 'admin' ? 'Admin CA' : 'Article'
+  const actions = isClient() ? [] : isSuperAdmin() ? SA_ACTIONS : isAdmin() ? ADMIN_ACTIONS : ARTICLE_ACTIONS
+  const roleName = user?.role === 'super_admin' ? 'Super Admin' : user?.role === 'admin' ? 'Admin CA' : user?.role === 'client' ? 'Client' : 'Article'
 
   const now = new Date()
   const hour = now.getHours()
@@ -127,6 +127,7 @@ export function TopBar({ alertCount = 0 }: TopBarProps) {
         </button>
 
         {/* Quick Actions dropdown */}
+        {!isClient() && (
         <div className="relative hidden sm:block">
           <button
             onClick={() => setQuickOpen(o => !o)}
@@ -169,6 +170,7 @@ export function TopBar({ alertCount = 0 }: TopBarProps) {
             </>
           )}
         </div>
+        )}
 
         {/* Theme toggle */}
         <button

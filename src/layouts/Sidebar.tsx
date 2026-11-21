@@ -6,9 +6,10 @@ import {
 } from 'lucide-react'
 import { cn } from '@/shared/components/cn'
 import { usePermission } from '@/shared/hooks/usePermission'
+import { useAuthStore } from '@/shared/hooks/useAuthStore'
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard, screen: 'dashboard', group: 'overview' },
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard, screen: 'dashboard', group: 'overview', end: true },
   { to: '/workcenter', label: 'Work Center', icon: Cpu, screen: 'workspace', group: 'overview' },
   { to: '/gst', label: 'GST', icon: FileText, screen: 'gst', group: 'compliance' },
   { to: '/tds', label: 'TDS', icon: ReceiptText, screen: 'tds', group: 'compliance' },
@@ -26,8 +27,16 @@ interface SidebarProps {
 }
 
 export function Sidebar({ collapsed, onToggle }: SidebarProps) {
-  const { canAccess } = usePermission()
-  const visibleItems = NAV_ITEMS.filter(item => canAccess(item.screen))
+  const { canAccess, isClient } = usePermission()
+  const user = useAuthStore(s => s.user)
+  const items = isClient() && user?.client_id
+    ? [
+        { to: `/clients/${user.client_id}`, label: 'Overview', icon: LayoutDashboard, screen: 'clients', group: 'overview', end: true },
+        { to: '/communication', label: 'Communication', icon: MessageSquare, screen: 'communication', group: 'overview' },
+        { to: '/documents', label: 'Documents', icon: FolderOpen, screen: 'documents', group: 'overview' },
+      ]
+    : NAV_ITEMS
+  const visibleItems = items.filter(item => canAccess(item.screen))
 
   const renderItems = () => {
     const elements: React.ReactNode[] = []
@@ -43,7 +52,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
         <li key={item.screen} className="w-full">
           <NavLink
             to={item.to}
-            end={item.to === '/'}
+            end={Boolean(item.end)}
             title={collapsed ? item.label : undefined}
             aria-label={item.label}
             className={({ isActive }) =>

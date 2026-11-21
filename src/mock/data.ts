@@ -12,6 +12,7 @@ export const MOCK_USERS: User[] = [
   { id: 2, firm_id: 1, email: 'admin@auditlens.demo', full_name: 'Priya Sharma', role: 'admin', phone: '+91 98765 00002', is_active: true, last_active: '2026-06-22T14:30:00Z', created_at: '2026-01-05T00:00:00Z', permissions: [] },
   { id: 3, firm_id: 1, email: 'article@auditlens.demo', full_name: 'Rohan Verma', role: 'article', phone: '+91 98765 00003', is_active: true, last_active: '2026-06-23T06:00:00Z', created_at: '2026-02-10T00:00:00Z', permissions: [] },
   { id: 4, firm_id: 1, email: 'article2@auditlens.demo', full_name: 'Sneha Iyer', role: 'article', phone: '+91 98765 00004', is_active: true, last_active: '2026-06-21T10:00:00Z', created_at: '2026-03-01T00:00:00Z', permissions: [] },
+  { id: 5, firm_id: 1, email: 'client@auditlens.demo', full_name: 'Rahul Desai', role: 'client', phone: '+91 98700 11111', is_active: true, last_active: '2026-06-22T18:00:00Z', created_at: '2026-01-15T00:00:00Z', permissions: [], client_id: 1 },
 ]
 
 // ── Clients ───────────────────────────────────────────────

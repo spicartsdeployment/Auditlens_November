@@ -300,7 +300,7 @@ export function UsersPage() {
     onError: () => toast.error('Failed to delete user'),
   })
 
-  const mergedUsers = [...(users as User[]), ...localUsers.map(u => ({
+  const mergedUsers = [...(users as User[]).filter(u => u.role !== 'client'), ...localUsers.map(u => ({
     id: u.id, firm_id: 1, email: u.email, full_name: u.full_name, role: u.role,
     phone: u.phone, is_active: u.is_active, created_at: new Date().toISOString(),
     permissions: u.permissions.map(s => ({ screen: s, can_view: true, can_create: false, can_edit: false, can_delete: false })),

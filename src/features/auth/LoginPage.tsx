@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Shield, UserCog, GraduationCap, LogIn, Sparkles, Copy } from 'lucide-react'
+import { Shield, UserCog, GraduationCap, LogIn, Sparkles, Copy, Building2 } from 'lucide-react'
 import { Input } from '@/shared/components/Input'
 import { Button } from '@/shared/components/Button'
 import { Card } from '@/shared/components/Card'
@@ -55,6 +55,15 @@ const DEMO_USERS: DemoUser[] = [
     color: 'bg-neutral-50 text-neutral-700 border-neutral-200',
     description: 'Assigned tasks & client filings',
   },
+  {
+    role: 'Client',
+    name: 'Rahul Desai',
+    email: 'client@auditlens.demo',
+    password: 'client@123',
+    icon: Building2,
+    color: 'bg-emerald-50 text-emerald-800 border-emerald-100',
+    description: 'Sunrise Textiles — filings, messages, documents',
+  },
 ]
 
 export function LoginPage() {
@@ -75,7 +84,10 @@ export function LoginPage() {
       localStorage.setItem('access_token', token)
       const userRes = await authApi.me()
       setAuth(userRes.data, token)
-      navigate('/', { replace: true })
+      const home = userRes.data.role === 'client' && userRes.data.client_id
+        ? `/clients/${userRes.data.client_id}`
+        : '/'
+      navigate(home, { replace: true })
       toast.success(`Welcome, ${userRes.data.full_name}!`)
     } catch (err: any) {
       const msg = err?.response?.data?.detail || 'Invalid email or password'

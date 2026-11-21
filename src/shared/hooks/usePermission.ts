@@ -14,6 +14,7 @@ export function usePermission() {
   const isSuperAdmin = () => hasRole('super_admin')
   const isAdmin = () => hasRole('admin', 'super_admin')
   const isArticle = () => hasRole('article')
+  const isClient = () => hasRole('client')
 
   const canAccess = (screen: string): boolean => {
     if (!user) return false
@@ -38,8 +39,9 @@ export function usePermission() {
 
     if (user.role === 'super_admin') return superAdminScreens.includes(screen)
     if (user.role === 'admin') return adminScreens.includes(screen)
+    if (user.role === 'client') return ['clients', 'communication', 'documents'].includes(screen)
     return articleScreens.includes(screen)
   }
 
-  return { user, hasRole, isSuperAdmin, isAdmin, isArticle, canAccess }
+  return { user, hasRole, isSuperAdmin, isAdmin, isArticle, isClient, canAccess }
 }

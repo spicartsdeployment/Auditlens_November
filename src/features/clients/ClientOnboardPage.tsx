@@ -208,6 +208,7 @@ interface GSTEntry {
 
 interface BranchAddress {
   id: string
+  panNumber: string
   address: string
   city: string
   state: string
@@ -631,6 +632,10 @@ export function ClientOnboardPage() {
       if (!form.pincode.trim()) errs.pincode = 'Pincode is required'
       else if (!/^\d{6}$/.test(form.pincode)) errs.pincode = 'Enter valid 6-digit pincode'
       if (!form.country.trim()) errs.country = 'Country is required'
+      branches.forEach((b, i) => {
+        if (!b.panNumber.trim()) errs[`branch_pan_${b.id}`] = `PAN is required for Branch ${i + 1}`
+        else if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(b.panNumber.toUpperCase())) errs[`branch_pan_${b.id}`] = 'Invalid PAN format (AAAAA9999A)'
+      })
     }
 
     if (s === 6) {
@@ -794,7 +799,7 @@ export function ClientOnboardPage() {
 
   // ── Branch helpers ────────────────────────────────────────────────────────
   function addBranch() {
-    setBranches(prev => [...prev, { id: uid(), address: '', city: '', state: '', pincode: '', country: 'India' }])
+    setBranches(prev => [...prev, { id: uid(), panNumber: '', address: '', city: '', state: '', pincode: '', country: 'India' }])
   }
 
   function removeBranch(id: string) {
@@ -1068,6 +1073,16 @@ export function ClientOnboardPage() {
               </button>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <div>
+                <Label required>PAN Number</Label>
+                <Input
+                  value={b.panNumber}
+                  onChange={v => updateBranch(b.id, 'panNumber', v.toUpperCase())}
+                  placeholder="AAAAA9999A"
+                  maxLength={10}
+                />
+                <FieldError msg={errors[`branch_pan_${b.id}`]} />
+              </div>
               <div>
                 <Label>Address</Label>
                 <Textarea value={b.address} onChange={v => updateBranch(b.id, 'address', v)} placeholder="Branch address" />
@@ -1964,6 +1979,12 @@ export function ClientOnboardPage() {
               { k: 'PAN', v: form.panNumber || '—' },
               { k: 'Primary Contact', v: form.pc_name || form.primaryContactName || '—' },
               { k: 'Location', v: [form.city, form.state].filter(Boolean).join(', ') || '—' },
+              {
+                k: 'Branches',
+                v: branches.length
+                  ? branches.map((br, i) => `Branch ${i + 1}${br.panNumber ? ` (${br.panNumber})` : ''}`).join(' · ')
+                  : 'None',
+              },
               { k: 'Financial Year', v: settingsProfile.financialYear },
               { k: 'Registrations', v: selectedRegLabels.length ? selectedRegLabels.join(', ') : 'None selected' },
               { k: 'Modules Enabled', v: enabledModules.length ? enabledModules.join(', ') : 'None' },

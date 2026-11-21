@@ -5,6 +5,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/shared/components/cn'
 import { usePermission } from '@/shared/hooks/usePermission'
+import { useAuthStore } from '@/shared/hooks/useAuthStore'
 import { create } from 'zustand'
 
 interface MobileMenuStore {
@@ -36,8 +37,16 @@ const drawerItems = [
 ]
 
 export function MobileBottomNav() {
-  const { canAccess } = usePermission()
-  const visibleTabs = bottomTabs.filter((t) => canAccess(t.screen))
+  const { canAccess, isClient } = usePermission()
+  const user = useAuthStore(s => s.user)
+  const tabs = isClient() && user?.client_id
+    ? [
+        { to: `/clients/${user.client_id}`, label: 'Overview', icon: LayoutDashboard, screen: 'clients' },
+        { to: '/communication', label: 'Comms', icon: MessageSquare, screen: 'communication' },
+        { to: '/documents', label: 'Docs', icon: FolderOpen, screen: 'documents' },
+      ]
+    : bottomTabs
+  const visibleTabs = tabs.filter((t) => canAccess(t.screen))
 
   return (
     <nav
@@ -68,8 +77,16 @@ export function MobileBottomNav() {
 
 export function MobileDrawer() {
   const { open, close } = useMobileMenuStore()
-  const { canAccess } = usePermission()
-  const visibleItems = drawerItems.filter((t) => canAccess(t.screen))
+  const { canAccess, isClient } = usePermission()
+  const user = useAuthStore(s => s.user)
+  const items = isClient() && user?.client_id
+    ? [
+        { to: `/clients/${user.client_id}`, label: 'Overview', icon: LayoutDashboard, screen: 'clients' },
+        { to: '/communication', label: 'Communication', icon: MessageSquare, screen: 'communication' },
+        { to: '/documents', label: 'Documents', icon: FolderOpen, screen: 'documents' },
+      ]
+    : drawerItems
+  const visibleItems = items.filter((t) => canAccess(t.screen))
 
   if (!open) return null
 

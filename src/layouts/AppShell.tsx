@@ -1,19 +1,34 @@
 import { useState } from 'react'
-import { Outlet } from 'react-router-dom'
+import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { Sidebar } from './Sidebar'
 import { TopBar } from './TopBar'
 import { MobileBottomNav, MobileDrawer } from './MobileNav'
 import { useQuery } from '@tanstack/react-query'
 import { alertsApi } from '@/shared/api/alerts'
+import { useAuthStore } from '@/shared/hooks/useAuthStore'
 
 export function AppShell() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
-
+  const user = useAuthStore(s => s.user)
+  const location = useLocation()
   const { data: alerts = [] } = useQuery({
     queryKey: ['alerts', 'unread'],
     queryFn: () => alertsApi.list(true).then((r) => r.data),
     refetchInterval: 60_000,
   })
+
+  const clientHome = user?.role === 'client' && user.client_id ? `/clients/${user.client_id}` : null
+  if (clientHome) {
+    const path = location.pathname
+    const allowed =
+      path === clientHome
+      || path.startsWith(`${clientHome}/`)
+      || path === '/communication'
+      || path.startsWith('/communication/')
+      || path === '/documents'
+      || path.startsWith('/documents/')
+    if (!allowed) return <Navigate to={clientHome} replace />
+  }
 
   return (
     <div

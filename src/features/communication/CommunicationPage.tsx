@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useMemo } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Send, Search, Users, Mail, MessageSquare, Smartphone,
   Globe, Paperclip, MoreVertical, ArrowLeft,
@@ -6,11 +7,12 @@ import {
 } from 'lucide-react'
 import { format, isToday, isYesterday, parseISO } from 'date-fns'
 import type { ChannelType, MessageExt, ThreadExt } from '@/mock/data'
-import { MOCK_THREADS, MOCK_MESSAGES, MOCK_USERS } from '@/mock/data'
+import { MOCK_CLIENTS, MOCK_THREADS, MOCK_MESSAGES, MOCK_USERS } from '@/mock/data'
 import { useAuthStore } from '@/shared/hooks/useAuthStore'
 import { cn } from '@/shared/components/cn'
 import { Avatar } from '@/shared/components/Avatar'
 import { toast } from 'sonner'
+import { useCommOutbox } from '@/shared/hooks/useCommOutbox'
 
 const C = {
   canvas: '#F5F2EC',
@@ -215,7 +217,19 @@ function MessageBubble({ msg, senderName, isOwn }: { msg: MessageExt; senderName
           style={isOwn
             ? { background: C.accent, borderBottomRightRadius: 4 }
             : { background: C.white, border: `1px solid ${C.border}`, borderBottomLeftRadius: 4 }}>
-          <p className="text-sm leading-relaxed" style={{ color: isOwn ? '#FFFFFF' : C.primary }}>{msg.content}</p>
+          <p className="text-sm leading-relaxed whitespace-pre-wrap" style={{ color: isOwn ? '#FFFFFF' : C.primary }}>{msg.content}</p>
+          {msg.attachments && msg.attachments.length > 0 && (
+            <div className="mt-2 space-y-1.5">
+              {msg.attachments.map(a => (
+                <div key={a.name} className="flex items-center gap-2 rounded-xl px-3 py-2"
+                  style={{ background: isOwn ? 'rgba(255,255,255,0.12)' : C.canvas, border: `1px solid ${isOwn ? 'rgba(255,255,255,0.18)' : C.border}` }}>
+                  <Paperclip className="h-3.5 w-3.5 shrink-0" style={{ color: isOwn ? 'rgba(255,255,255,0.75)' : C.icon }} />
+                  <span className="text-xs flex-1 truncate" style={{ color: isOwn ? '#FFFFFF' : C.secondary }}>{a.name}</span>
+                  <span className="text-[10px] shrink-0" style={{ color: isOwn ? 'rgba(255,255,255,0.5)' : C.icon }}>{a.size}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
         <div className={cn('flex items-center gap-1 mt-1 px-1', isOwn ? 'justify-end' : '')}>
           <span className="text-[10px]" style={{ color: C.icon }}>{msgTime(msg.created_at)}</span>
@@ -264,17 +278,105 @@ function ThreadSection({ label, threads, selectedId, onSelect }: {
   )
 }
 
-export function CommunicationPage() {
+function matchClient(thread: ThreadExt, client: string) {
+  const q = client.toLowerCase()
+  const hay = `${thread.client_name ?? ''} ${thread.title ?? ''}`.toLowerCase()
+  if (hay.includes(q)) return true
+  if (q.includes('bluesky') && hay.includes('bluesky')) return true
+  if (q.includes('sunrise') && hay.includes('sunrise')) return true
+  if (q.includes('green') && hay.includes('green')) return true
+  if (q.includes('redwood') && hay.includes('redwood')) return true
+  if (q.includes('apex') && hay.includes('apex')) return true
+  return false
+}
+
+export function CommunicationPage({ scopedClient }: { scopedClient?: string } = {}) {
   const user = useAuthStore(s => s.user)
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const portalClient = user?.role === 'client' && user.client_id
+    ? (MOCK_CLIENTS.find(c => c.id === user.client_id)?.trade_name
+      || MOCK_CLIENTS.find(c => c.id === user.client_id)?.legal_name)
+    : undefined
+  const scoped = scopedClient || portalClient
+  const outbox = useCommOutbox(s => s.items)
   const [search, setSearch] = useState('')
   const [channelFilter, setChannelFilter] = useState<ChannelFilter>('all')
-  const [selectedId, setSelectedId] = useState<number | null>(MOCK_THREADS.find(t => t.pinned)?.id ?? MOCK_THREADS[0]?.id ?? null)
-  const [messages, setMessages] = useState(MOCK_MESSAGES)
+  const [selectedId, setSelectedId] = useState<number | null>(() => {
+    if (scoped) return MOCK_THREADS.find(t => matchClient(t, scoped))?.id ?? null
+    return MOCK_THREADS.find(t => t.pinned)?.id ?? MOCK_THREADS[0]?.id ?? null
+  })
+  const [localMsgs, setLocalMsgs] = useState(MOCK_MESSAGES)
   const [draft, setDraft] = useState('')
   const [mobileShowThread, setMobileShowThread] = useState(false)
   const bottomRef = useRef<HTMLDivElement>(null)
 
-  const filteredThreads = MOCK_THREADS.filter(t => {
+  const extraThreads = useMemo(() => {
+    const extras: ThreadExt[] = []
+    for (const item of outbox) {
+      if (MOCK_THREADS.some(t => matchClient(t, item.client))) continue
+      if (extras.some(t => matchClient(t, item.client))) continue
+      extras.push({
+        id: 9000 + extras.length,
+        firm_id: 1,
+        title: item.client,
+        is_group: false,
+        created_at: item.created_at,
+        channel: 'email',
+        client_name: item.client,
+        unread_count: 0,
+        last_message: item.content,
+        last_message_at: item.created_at,
+      })
+    }
+    return extras
+  }, [outbox])
+
+  const allBaseThreads = useMemo(() => {
+    const list = [...extraThreads, ...MOCK_THREADS]
+    if (!scoped) return list
+    return list.filter(t => matchClient(t, scoped))
+  }, [extraThreads, scoped])
+
+  const messages = useMemo(() => {
+    const next: Record<number, MessageExt[]> = {}
+    Object.entries(localMsgs).forEach(([k, v]) => { next[Number(k)] = [...v] })
+    for (const item of outbox) {
+      const thread = allBaseThreads.find(t => matchClient(t, item.client))
+      if (!thread) continue
+      const list = next[thread.id] ?? []
+      if (list.some(m => m.id === item.id)) continue
+      next[thread.id] = [
+        ...list,
+        {
+          id: item.id,
+          thread_id: thread.id,
+          sender_id: user?.id ?? 2,
+          content: item.content,
+          subject: item.subject,
+          is_read: true,
+          created_at: item.created_at,
+          source: thread.channel === 'internal' ? 'email' : thread.channel,
+          attachments: item.attachments,
+        },
+      ]
+    }
+    return next
+  }, [localMsgs, outbox, allBaseThreads, user?.id])
+
+  useEffect(() => {
+    const client = scoped || searchParams.get('client')
+    if (!client) return
+    const thread = allBaseThreads.find(t => matchClient(t, client))
+    if (thread) {
+      setSelectedId(thread.id)
+      setMobileShowThread(true)
+    } else if (scoped) {
+      setSelectedId(null)
+    }
+  }, [searchParams, allBaseThreads, scoped])
+
+  const filteredThreads = allBaseThreads.filter(t => {
     if (channelFilter !== 'all' && t.channel !== channelFilter) return false
     const q = search.toLowerCase()
     if (q && !t.title?.toLowerCase().includes(q) && !t.client_name?.toLowerCase().includes(q)) return false
@@ -284,7 +386,7 @@ export function CommunicationPage() {
   const pinnedThreads = filteredThreads.filter(t => t.pinned)
   const allThreads = filteredThreads.filter(t => !t.pinned)
 
-  const selected = MOCK_THREADS.find(t => t.id === selectedId)
+  const selected = allBaseThreads.find(t => t.id === selectedId)
   const threadMsgs = selectedId ? (messages[selectedId] ?? []) : []
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [threadMsgs.length, selectedId])
@@ -296,7 +398,7 @@ export function CommunicationPage() {
       content: draft.trim(), is_read: false, created_at: new Date().toISOString(),
       source: selected?.channel === 'internal' ? 'internal' : selected?.channel ?? 'internal',
     }
-    setMessages(prev => ({ ...prev, [selectedId]: [...(prev[selectedId] ?? []), newMsg] }))
+    setLocalMsgs(prev => ({ ...prev, [selectedId]: [...(prev[selectedId] ?? []), newMsg] }))
     setDraft('')
   }
 
@@ -312,7 +414,8 @@ export function CommunicationPage() {
   }
 
   return (
-    <div className="flex h-[calc(100vh-56px)] overflow-hidden" style={{ background: C.canvas }}>
+    <div className={cn('flex overflow-hidden', scoped ? 'h-full min-h-0' : 'h-[calc(100vh-56px)]')}
+      style={{ background: C.canvas }}>
 
       {/* ── Message list (left panel) ─────────────────────── */}
       <aside
@@ -324,7 +427,7 @@ export function CommunicationPage() {
       >
         <div className="px-4 pt-5 pb-3 shrink-0" style={{ borderBottom: `1px solid ${C.border}` }}>
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-bold" style={{ color: C.primary }}>Message</h2>
+            <h2 className="text-lg font-bold" style={{ color: C.primary }}>{scoped ? 'Client messages' : 'Message'}</h2>
           </div>
           <button
             type="button"
@@ -438,15 +541,22 @@ export function CommunicationPage() {
                 </p>
               </div>
               <ChannelBadge channel={selected.channel} />
+              {!scoped && (
               <button
                 type="button"
-                onClick={() => toast.info('View client profile')}
+                onClick={() => {
+                  const id = selected.client_id
+                    ?? MOCK_CLIENTS.find(c => matchClient(selected, c.trade_name || c.legal_name))?.id
+                  if (id) navigate(`/clients/${id}`)
+                  else toast.info('No client profile linked to this thread.')
+                }}
                 className="hidden sm:flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all"
                 style={{ background: C.canvas, border: `1px solid ${C.border}`, color: C.secondary }}
               >
                 <User className="h-3.5 w-3.5" />
                 View Profile
               </button>
+              )}
               <button type="button" className="p-2 rounded-xl" style={{ color: C.icon }}>
                 <MoreVertical className="h-5 w-5" />
               </button>

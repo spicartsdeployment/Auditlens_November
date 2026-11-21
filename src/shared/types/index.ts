@@ -1,4 +1,4 @@
-export type UserRole = 'super_admin' | 'admin' | 'article'
+export type UserRole = 'super_admin' | 'admin' | 'article' | 'client'
 
 export interface User {
   id: number
@@ -11,6 +11,8 @@ export interface User {
   last_active?: string
   created_at: string
   permissions?: PermissionOverride[]
+  /** Linked client record when role is `client`. */
+  client_id?: number
 }
 
 export interface PermissionOverride {
