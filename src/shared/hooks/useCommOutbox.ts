@@ -14,7 +14,7 @@ export interface OutgoingComm {
   subject?: string
   attachments?: OutgoingAttachment[]
   created_at: string
-  kind: 'doc_request' | 'template_share'
+  kind: 'doc_request' | 'template_share' | 'checklist_share'
 }
 
 interface CommOutbox {

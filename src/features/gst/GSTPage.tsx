@@ -493,6 +493,7 @@ function OverviewTab({ returns }: { returns: any[] }) {
   const stats = {
     total:      mapped.length,
     filed:      mapped.filter(r => r._status === 'filed').length,
+    pending:    mapped.filter(r => r._status !== 'filed').length,
     submitted:  mapped.filter(r => r._status === 'submitted').length,
     save_draft: mapped.filter(r => r._status === 'save_draft').length,
   }
@@ -511,10 +512,11 @@ function OverviewTab({ returns }: { returns: any[] }) {
   return (
     <div className="space-y-5">
       {/* KPI cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
         {([
           { label: 'Total Returns', value: stats.total,      icon: FileText,     color: G.icon,    bg: G.canvas },
           { label: 'Filed',         value: stats.filed,      icon: CheckCircle2, color: '#2F6B4F', bg: '#F0FDF4' },
+          { label: 'Pending Returns', value: stats.pending,  icon: AlertTriangle, color: '#B45309', bg: '#FFFBEB' },
           { label: 'Submitted',     value: stats.submitted,  icon: Send,         color: '#3B6B8C', bg: '#EEF4F2' },
           { label: 'Save Draft',    value: stats.save_draft, icon: Save,         color: '#D97706', bg: '#FFFBEB' },
         ] as const).map(s => (

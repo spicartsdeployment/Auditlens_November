@@ -1,5 +1,8 @@
 /** Frontend-only mock records for Remarks.xlsx UX enhancements. */
 
+import defaultChecklistsData from './defaultChecklists.generated.json'
+import { MOCK_DOC_TEMPLATES_GENERATED } from './docTemplates.generated'
+
 export const MOCK_LOGIN_LOGS = [
   { id: 1, user_name: 'Priya Sharma', role: 'Admin (CA)', date: '2026-10-30', time: '09:12 AM', status: 'Successful', device: 'Chrome · Windows' },
   { id: 2, user_name: 'Rohan Verma', role: 'Article', date: '2026-10-30', time: '09:18 AM', status: 'Successful', device: 'Chrome · Windows' },
@@ -25,34 +28,16 @@ export const MOCK_SENT_DOCS = [
   { id: 103, name: 'TDS Computation Q4.xlsx', client: 'BlueSky Software', category: 'TDS', sent_at: '2026-06-20', related: 'TDS 140-TDS — Q4', delivery: 'Demo — marked sent', task_id: 'w3' },
 ]
 
-export const MOCK_DOC_TEMPLATES = [
-  {
-    id: 't-engagement',
-    name: 'Draft Engagement Letter — Registered Valuer',
-    category: 'Engagement',
-    description: 'Draft engagement letter for accepting assignment as a Registered Valuer.',
-    file: '/templates/engagement-letter-registered-valuer.pdf',
-    kind: 'pdf' as const,
-  },
-  {
-    id: 't-tds-wb',
-    name: 'Workbook-wise TDS Deduction Format',
-    category: 'TDS',
-    description: 'Excel workbook for recording TDS deductions by workbook / deductee.',
-    file: '/templates/workbookwise-tds-deduction-format.xlsx',
-    kind: 'xlsx' as const,
-  },
-  {
-    id: 't-drc01',
-    name: 'Form DRC-01 (29 Mar 2019)',
-    category: 'GST',
-    description: 'GST Form DRC-01 — show cause notice under section 73 / 74.',
-    file: '/templates/form-drc-01-29mar2019.pdf',
-    kind: 'pdf' as const,
-  },
-  { id: 't1', name: 'Client Document Request', category: 'Correspondence', description: 'Standard list of documents requested from a client for GST / TDS / audit.' },
-  { id: 't3', name: 'GST Notice Cover Note', category: 'Notices', description: 'Internal cover note summarising a GST notice for client review.' },
-]
+export type DocTemplate = {
+  id: string
+  name: string
+  category: string
+  description: string
+  file?: string
+  kind?: 'pdf' | 'xlsx'
+}
+
+export const MOCK_DOC_TEMPLATES: DocTemplate[] = MOCK_DOC_TEMPLATES_GENERATED.map(t => ({ ...t }))
 
 export const MOCK_CHECKLISTS = [
   {
@@ -84,52 +69,15 @@ export const MOCK_CHECKLISTS = [
   },
 ]
 
-/** Mandatory client pack for any filing type — shown to CA Admin and Article. */
-export const MOCK_DEFAULT_CHECKLISTS = [
-  {
-    id: 'def-common',
-    filing: 'All filings — mandatory client pack',
-    items: [
-      { name: 'PAN / GSTIN / TAN copies', received: true },
-      { name: 'Board / proprietor authorisation letter', received: true },
-      { name: 'Latest bank statements', received: false },
-      { name: 'Books of account / trial balance', received: false },
-      { name: 'Previous period acknowledgements', received: true },
-    ],
-  },
-  {
-    id: 'def-gst',
-    filing: 'GST return (GSTR-1 / 3B / 9 — any type)',
-    items: [
-      { name: 'Sales register (B2B + B2C)', received: true },
-      { name: 'Purchase register & ITC working', received: false },
-      { name: 'E-invoice / e-way bill JSON', received: false },
-      { name: 'HSN summary', received: true },
-      { name: 'Portal login OTP access', received: true },
-    ],
-  },
-  {
-    id: 'def-tds',
-    filing: 'TDS return (24Q / 26Q / 27Q — any type)',
-    items: [
-      { name: 'Deductee master with PAN', received: true },
-      { name: 'Challan details (BSR, serial, date)', received: false },
-      { name: 'Salary / payment workings', received: false },
-      { name: 'TAN login access', received: true },
-    ],
-  },
-  {
-    id: 'def-audit',
-    filing: 'Audit engagement (statutory / tax / internal)',
-    items: [
-      { name: 'Trial balance', received: true },
-      { name: 'Balance sheet & P&L', received: false },
-      { name: 'Fixed asset register', received: false },
-      { name: 'Bank confirmations', received: false },
-      { name: 'Related party listing', received: true },
-    ],
-  },
-]
+export type DefaultChecklistPack = {
+  id: string
+  category: string
+  filing: string
+  items: { name: string; received: boolean }[]
+}
+
+/** Statutory registration master checklist — one pack per registration type. */
+export const MOCK_DEFAULT_CHECKLISTS = defaultChecklistsData as DefaultChecklistPack[]
 
 export const MOCK_WORKITEM_CHECKLISTS = [
   {

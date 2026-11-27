@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, Trash2, Send, CheckSquare, ClipboardList, Briefcase } from 'lucide-react'
+import { Plus, Trash2, Send, CheckSquare, ClipboardList, Briefcase, Share2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { G, DarkBtn, OutlineBtn } from '@/shared/components/GrayKpi'
 import { DocEmpty, DocNavItem, DocSplit, DocSubTabs, StatusPill } from './docsUi'
 import { MOCK_DEFAULT_CHECKLISTS, MOCK_WORKITEM_CHECKLISTS } from '@/mock/uxEnhancements'
-import { MOCK_USERS } from '@/mock/data'
+import { MOCK_CLIENTS, MOCK_USERS } from '@/mock/data'
 import {
   eligibleAssignees,
   useCustomChecklists,
@@ -18,6 +18,10 @@ import { usePermission } from '@/shared/hooks/usePermission'
 import { useAuthStore } from '@/shared/hooks/useAuthStore'
 
 type CheckCat = 'default' | 'custom' | 'workitem'
+
+function clientLabel(c: typeof MOCK_CLIENTS[number]) {
+  return c.trade_name ?? c.legal_name
+}
 
 function uid() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
@@ -45,7 +49,9 @@ export function ChecklistsPanel() {
   const removeList = useCustomChecklists(s => s.removeList)
 
   const [cat, setCat] = useState<CheckCat>(canDefault ? 'default' : 'custom')
-  const [openDefault, setOpenDefault] = useState(MOCK_DEFAULT_CHECKLISTS[0]?.id ?? null)
+  const [defaultCategoryId, setDefaultCategoryId] = useState(MOCK_DEFAULT_CHECKLISTS[0]?.id ?? '')
+  const [shareChecklistOpen, setShareChecklistOpen] = useState(false)
+  const [shareClient, setShareClient] = useState('')
   const [openCustom, setOpenCustom] = useState<string | null>(null)
   const [openWork, setOpenWork] = useState(MOCK_WORKITEM_CHECKLISTS[0]?.id ?? null)
   const [formOpen, setFormOpen] = useState(false)
@@ -60,7 +66,7 @@ export function ChecklistsPanel() {
 
   const customLists = lists
   const activeCustom = customLists.find(c => c.id === openCustom) ?? customLists[0]
-  const activeDefault = MOCK_DEFAULT_CHECKLISTS.find(c => c.id === openDefault)
+  const activeDefault = MOCK_DEFAULT_CHECKLISTS.find(c => c.id === defaultCategoryId) ?? MOCK_DEFAULT_CHECKLISTS[0]
   const activeWork = MOCK_WORKITEM_CHECKLISTS.find(c => c.id === openWork)
 
   function resetForm() {
@@ -106,6 +112,23 @@ export function ChecklistsPanel() {
     toast.success(assignees.length ? `Checklist saved and assigned to ${assignees.map(a => a.name).join(', ')}.` : 'Checklist saved.')
   }
 
+  function confirmDefaultChecklistShare() {
+    if (!activeDefault || !shareClient) {
+      toast.error('Select a customer to share with.')
+      return
+    }
+    enqueue({
+      kind: 'checklist_share',
+      client: shareClient,
+      subject: `Document checklist — ${activeDefault.filing}`,
+      content: `Please provide the following documents for ${activeDefault.filing} registration / compliance:\n\n${activeDefault.items.map(it => `• ${it.name}`).join('\n')}\n\nShare copies or uploads via the client portal at the earliest.`,
+    })
+    setShareChecklistOpen(false)
+    setShareClient('')
+    toast.success(`Checklist sent to ${shareClient} via Communication.`)
+    navigate(`/communication?client=${encodeURIComponent(shareClient)}`)
+  }
+
   function requestMissing(work: typeof MOCK_WORKITEM_CHECKLISTS[number]) {
     const missing = work.items.filter(i => i.status === 'missing')
     if (!missing.length) return
@@ -134,22 +157,33 @@ export function ChecklistsPanel() {
       />
 
       {cat === 'default' && canDefault && (
-        <DocSplit
-          sidebar={MOCK_DEFAULT_CHECKLISTS.map(cl => (
-            <DocNavItem
-              key={cl.id}
-              active={openDefault === cl.id}
-              title={cl.filing}
-              sub="Mandatory from client · any filing of this type"
-              meta={`${cl.items.length} documents`}
-              onClick={() => setOpenDefault(cl.id)}
-            />
-          ))}
-        >
-          {!activeDefault ? <DocEmpty title="Select a default checklist" /> : (
+        <div className="flex-1 min-h-0 overflow-auto p-4">
+          {!activeDefault ? <DocEmpty title="No default checklists loaded" /> : (
             <>
+              <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
+                <div className="min-w-[220px] flex-1 max-w-md">
+                  <label className="block text-[10px] font-bold uppercase tracking-wider mb-1" style={{ color: G.secondary }}>
+                    Registration / category
+                  </label>
+                  <select
+                    value={defaultCategoryId}
+                    onChange={e => setDefaultCategoryId(e.target.value)}
+                    className="w-full rounded-xl px-3 py-2 text-sm"
+                    style={{ border: `1px solid ${G.border}`, color: G.primary }}
+                  >
+                    {MOCK_DEFAULT_CHECKLISTS.map(cl => (
+                      <option key={cl.id} value={cl.id}>{cl.category}</option>
+                    ))}
+                  </select>
+                </div>
+                <OutlineBtn onClick={() => setShareChecklistOpen(true)}>
+                  <Share2 className="h-3.5 w-3.5" />Share via Communication
+                </OutlineBtn>
+              </div>
               <h3 className="text-base font-bold mb-1" style={{ color: G.primary }}>{activeDefault.filing}</h3>
-              <p className="text-xs mb-4" style={{ color: G.secondary }}>Mandatory papers for this filing type. Visible to CA Admin and Article.</p>
+              <p className="text-xs mb-4" style={{ color: G.secondary }}>
+                Master statutory registration checklist — mandatory documents for this category.
+              </p>
               <div className="rounded-xl overflow-hidden" style={{ border: `1px solid ${G.border}` }}>
                 <table className="w-full text-sm">
                   <thead>
@@ -170,7 +204,28 @@ export function ChecklistsPanel() {
               </div>
             </>
           )}
-        </DocSplit>
+        </div>
+      )}
+
+      {shareChecklistOpen && activeDefault && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(43,47,51,0.4)' }}
+          onClick={e => { if (e.target === e.currentTarget) setShareChecklistOpen(false) }}>
+          <div className="w-full max-w-md rounded-2xl bg-white p-5" style={{ border: `1px solid ${G.border}` }}>
+            <h3 className="text-sm font-bold mb-2" style={{ color: G.primary }}>Share checklist via Communication</h3>
+            <p className="text-xs mb-3" style={{ color: G.secondary }}>
+              Sends the “{activeDefault.filing}” document list ({activeDefault.items.length} items) to the customer thread.
+            </p>
+            <select value={shareClient} onChange={e => setShareClient(e.target.value)}
+              className="w-full rounded-xl px-3 py-2 text-sm mb-3" style={{ border: `1px solid ${G.border}` }}>
+              <option value="">Select customer…</option>
+              {MOCK_CLIENTS.map(c => <option key={c.id} value={clientLabel(c)}>{clientLabel(c)}</option>)}
+            </select>
+            <div className="flex gap-2">
+              <OutlineBtn onClick={() => setShareChecklistOpen(false)}>Cancel</OutlineBtn>
+              <DarkBtn onClick={confirmDefaultChecklistShare}><Share2 className="h-3.5 w-3.5" />Send in Communication</DarkBtn>
+            </div>
+          </div>
+        </div>
       )}
 
       {cat === 'custom' && (

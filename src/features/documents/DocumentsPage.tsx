@@ -51,6 +51,7 @@ function FirmDocumentsPage() {
   const [lastShareKey, setLastShareKey] = useState('')
   const [shareTpl, setShareTpl] = useState<{ name: string; file?: string; kind?: string } | null>(null)
   const [shareClient, setShareClient] = useState('')
+  const [templateCategory, setTemplateCategory] = useState('all')
   const iframeRef = useRef<HTMLIFrameElement>(null)
 
   const clients = ['Sunrise Textiles', 'BlueSky Software', 'Redwood Constructions', 'Green Pharma', 'Apex Auto Parts']
@@ -63,6 +64,15 @@ function FirmDocumentsPage() {
     if (status !== 'all' && d.verification !== status) return false
     return true
   }), [search, client, category, fy, status])
+
+  const templateCategories = useMemo(
+    () => ['all', ...Array.from(new Set(MOCK_DOC_TEMPLATES.map(t => t.category))).sort()],
+    [],
+  )
+  const filteredTemplates = useMemo(
+    () => MOCK_DOC_TEMPLATES.filter(t => templateCategory === 'all' || t.category === templateCategory),
+    [templateCategory],
+  )
 
   const sent = useMemo(() => shareHistory.filter(d => {
     if (search && !`${d.name} ${d.client}`.toLowerCase().includes(search.toLowerCase())) return false
@@ -315,8 +325,20 @@ function FirmDocumentsPage() {
 
         {tab === 'templates' && (
           <div className="flex-1 min-h-0 overflow-auto p-4">
+            <div className="flex flex-wrap items-end gap-3 mb-4">
+              <div className="min-w-[200px]">
+                <label className="block text-[10px] font-bold uppercase tracking-wider mb-1" style={{ color: G.secondary }}>Category</label>
+                <select value={templateCategory} onChange={e => setTemplateCategory(e.target.value)}
+                  className="w-full rounded-xl px-3 py-2 text-sm" style={{ border: `1px solid ${G.border}` }}>
+                  {templateCategories.map(c => (
+                    <option key={c} value={c}>{c === 'all' ? 'All categories' : c}</option>
+                  ))}
+                </select>
+              </div>
+              <p className="text-xs pb-2" style={{ color: G.secondary }}>{filteredTemplates.length} template(s)</p>
+            </div>
             <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
-              {MOCK_DOC_TEMPLATES.map(t => (
+              {filteredTemplates.map(t => (
                 <div key={t.id} className="flex flex-col rounded-xl p-4"
                   style={{ background: G.canvas, border: `1px solid ${G.border}` }}>
                   <div className="flex items-start gap-3">

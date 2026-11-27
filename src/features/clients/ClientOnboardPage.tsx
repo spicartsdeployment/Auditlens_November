@@ -23,16 +23,15 @@ const ORG_TYPES = [
 ]
 
 const NATURE_OF_BUSINESS = [
-  'Manufacturing', 'Trading', 'Service', 'Works Contract', 'Construction',
-  'Professional Services', 'Healthcare', 'Education', 'Hospitality',
-  'Transportation', 'Real Estate', 'Agriculture', 'Finance', 'IT',
-  'E-Commerce', 'Export', 'Import', 'NGO', 'Government', 'Others',
+  'Manufacturing', 'Trading', 'Service', 'Works Contract',
+  'Professional Services', 'Transportation', 'Real Estate', 'Agriculture',
+  'Finance', 'E-Commerce', 'Export', 'Import', 'NGO', 'Government', 'Others',
 ]
 
 const INDUSTRIES = [
   'Automobile', 'Banking', 'Chemical', 'Construction', 'Education',
   'Engineering', 'FMCG', 'Food Processing', 'Healthcare', 'Hospitality',
-  'IT & Software', 'Jewellery', 'Logistics', 'Manufacturing', 'Media',
+  'IT & Software', 'Jewellery', 'Logistics', 'Media',
   'Mining', 'Oil & Gas', 'Pharmaceutical', 'Power', 'Retail',
   'Telecommunication', 'Textile', 'Travel & Tourism', 'Wholesale', 'Others',
 ]
@@ -56,6 +55,11 @@ const DESIGNATION_MAP: Record<string, string[]> = {
   'Proprietorship': ['Proprietor', 'Accounts Manager', 'Authorized Representative'],
   'Trust': ['Managing Trustee', 'Trustee', 'Secretary', 'Treasurer'],
   'Society': ['President', 'Vice President', 'Secretary', 'Treasurer', 'Executive Member'],
+  'Individual': ['Self', 'Authorized Representative', 'Power of Attorney Holder'],
+  'HUF': ['Karta', 'Coparcener', 'Authorized Representative'],
+  'AOP': ['Authorized Signatory', 'Member', 'Treasurer'],
+  'Government': ['Authorized Officer', 'Accounts Officer', 'Nodal Officer'],
+  'Others': ['Authorized Signatory', 'Proprietor', 'Partner', 'Director', 'Manager'],
 }
 
 const DEFAULT_DESIGNATIONS = ['Director', 'Manager', 'Accounts Manager', 'Authorized Signatory']
@@ -227,10 +231,15 @@ interface ContactPerson {
 interface FormState {
   // Step 1
   clientName: string
+  firstName: string
+  lastName: string
   displayName: string
   orgType: string
-  natureOfBusiness: string
+  orgTypeOther: string
+  natureOfBusiness: string[]
+  natureOther: string
   industry: string
+  industryOther: string
   panNumber: string
   panHolderName: string
   primaryContactName: string
@@ -360,6 +369,40 @@ function Textarea({
         outline: 'none', fontFamily: 'Inter, sans-serif', resize: 'vertical',
       }}
     />
+  )
+}
+
+function MultiCheck({
+  label, options, selected, onChange, error,
+}: {
+  label: string
+  options: string[]
+  selected: string[]
+  onChange: (next: string[]) => void
+  error?: string
+}) {
+  function toggle(opt: string) {
+    onChange(selected.includes(opt) ? selected.filter(x => x !== opt) : [...selected, opt])
+  }
+  return (
+    <div style={{ gridColumn: '1 / -1' }}>
+      <Label required>{label}</Label>
+      <div style={{
+        display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 8,
+        padding: 12, borderRadius: 8, border: `1px solid ${G.border}`, background: G.canvas,
+      }}>
+        {options.map(o => {
+          const checked = selected.includes(o)
+          return (
+            <label key={o} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: G.primary, cursor: 'pointer' }}>
+              <input type="checkbox" checked={checked} onChange={() => toggle(o)} />
+              {o}
+            </label>
+          )
+        })}
+      </div>
+      <FieldError msg={error} />
+    </div>
   )
 }
 
@@ -531,7 +574,9 @@ export function ClientOnboardPage() {
   const [errors, setErrors] = useState<Record<string, string>>({})
 
   const [form, setForm] = useState<FormState>({
-    clientName: '', displayName: '', orgType: '', natureOfBusiness: '', industry: '',
+    clientName: '', firstName: '', lastName: '', displayName: '',
+    orgType: '', orgTypeOther: '', natureOfBusiness: [], natureOther: '',
+    industry: '', industryOther: '',
     panNumber: '', panHolderName: '', primaryContactName: '', primaryMobile: '', primaryEmail: '',
     pc_name: '', pc_designation: '', pc_mobile: '', pc_email: '',
     sc_name: '', sc_designation: '', sc_mobile: '', sc_email: '',
@@ -604,9 +649,17 @@ export function ClientOnboardPage() {
     const errs: Record<string, string> = {}
 
     if (s === 1) {
-      if (!form.clientName.trim()) errs.clientName = 'Client name is required'
+      if (form.orgType === 'Individual') {
+        if (!form.firstName.trim()) errs.firstName = 'First name is required'
+        if (!form.lastName.trim()) errs.lastName = 'Last name is required'
+      } else if (!form.clientName.trim()) {
+        errs.clientName = 'Client name is required'
+      }
       if (!form.orgType) errs.orgType = 'Organization type is required'
-      if (!form.natureOfBusiness) errs.natureOfBusiness = 'Nature of business is required'
+      if (form.orgType === 'Others' && !form.orgTypeOther.trim()) errs.orgTypeOther = 'Specify organization type'
+      if (!form.natureOfBusiness.length) errs.natureOfBusiness = 'Select at least one nature of business'
+      if (form.natureOfBusiness.includes('Others') && !form.natureOther.trim()) errs.natureOther = 'Specify nature of business'
+      if (form.industry === 'Others' && !form.industryOther.trim()) errs.industryOther = 'Specify industry'
       if (!form.panNumber.trim()) errs.panNumber = 'PAN number is required'
       else if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(form.panNumber.toUpperCase())) errs.panNumber = 'Invalid PAN format (AAAAA9999A)'
       if (!form.panHolderName.trim()) errs.panHolderName = 'PAN holder name is required'
@@ -749,19 +802,26 @@ export function ClientOnboardPage() {
       const raw = localStorage.getItem('auditlens-onboard-draft')
       if (!raw) return
       const d = JSON.parse(raw)
-      if (d.form) setForm((f: FormState) => ({ ...f, ...d.form }))
+      if (d.form) {
+        const loaded = d.form as Partial<FormState> & { natureOfBusiness?: string | string[] }
+        const nature = loaded.natureOfBusiness
+        const natureOfBusiness = Array.isArray(nature) ? nature : (nature ? [nature] : [])
+        setForm((f: FormState) => ({ ...f, ...loaded, natureOfBusiness }))
+      }
     } catch { /* ignore */ }
   }, [])
 
   function goToStep(id: number) {
+    if (id > step && !validateStep(step)) {
+      const first = Object.values(collectStepErrors(step))[0]
+      toast.error(first ?? 'Please fix the highlighted fields on this page')
+      return
+    }
     setStep(id)
     if (id === 7) syncSettingsFromRegistrations()
   }
 
   function handleNext() {
-    if (step === 6) {
-      syncSettingsFromRegistrations()
-    }
     if (step === 7) {
       if (!validateAllRequired()) {
         toast.error('Complete and validate all required forms before submitting')
@@ -772,6 +832,12 @@ export function ClientOnboardPage() {
       navigate('/clients')
       return
     }
+    if (!validateStep(step)) {
+      const first = Object.values(collectStepErrors(step))[0]
+      toast.error(first ?? 'Please fix the highlighted fields on this page')
+      return
+    }
+    if (step === 6) syncSettingsFromRegistrations()
     setStep(s => s + 1)
   }
 
@@ -845,33 +911,101 @@ export function ClientOnboardPage() {
   // Step renderers
   // ─────────────────────────────────────────────────────────────────────────
   function renderStep1() {
+    const isIndividual = form.orgType === 'Individual'
     return (
       <div>
         <SectionTitle>Basic Information</SectionTitle>
         <Grid2>
           <div>
-            <Label required>Client Name</Label>
-            <Input value={form.clientName} onChange={v => { f('clientName')(v); if (form.displayName === form.clientName) f('displayName')(v) }} placeholder="Enter client name" />
-            <FieldError msg={errors.clientName} />
+            <Label required>Organization Type</Label>
+            <Select value={form.orgType} onChange={f('orgType')} options={ORG_TYPES} placeholder="Select type" />
+            <FieldError msg={errors.orgType} />
           </div>
+          {form.orgType === 'Others' && (
+            <div>
+              <Label required>Specify Organization Type</Label>
+              <Input value={form.orgTypeOther} onChange={f('orgTypeOther')} placeholder="Enter organization type" />
+              <FieldError msg={errors.orgTypeOther} />
+            </div>
+          )}
+          <MultiCheck
+            label="Nature of Business"
+            options={NATURE_OF_BUSINESS}
+            selected={form.natureOfBusiness}
+            error={errors.natureOfBusiness}
+            onChange={vals => {
+              setForm(prev => ({ ...prev, natureOfBusiness: vals }))
+              setErrors(prev => { const n = { ...prev }; delete n.natureOfBusiness; delete n.natureOther; return n })
+            }}
+          />
+          {form.natureOfBusiness.includes('Others') && (
+            <div style={{ gridColumn: '1 / -1' }}>
+              <Label required>Specify Nature of Business</Label>
+              <Input value={form.natureOther} onChange={f('natureOther')} placeholder="Describe nature of business" />
+              <FieldError msg={errors.natureOther} />
+            </div>
+          )}
+          {isIndividual ? (
+            <>
+              <div>
+                <Label required>First Name</Label>
+                <Input
+                  value={form.firstName}
+                  onChange={v => {
+                    const full = `${v} ${form.lastName}`.trim()
+                    setForm(prev => ({
+                      ...prev,
+                      firstName: v,
+                      clientName: full,
+                      displayName: (prev.displayName === prev.clientName || !prev.displayName) ? full : prev.displayName,
+                    }))
+                    setErrors(prev => { const n = { ...prev }; delete n.firstName; delete n.clientName; return n })
+                  }}
+                  placeholder="First name"
+                />
+                <FieldError msg={errors.firstName} />
+              </div>
+              <div>
+                <Label required>Last Name</Label>
+                <Input
+                  value={form.lastName}
+                  onChange={v => {
+                    const full = `${form.firstName} ${v}`.trim()
+                    setForm(prev => ({
+                      ...prev,
+                      lastName: v,
+                      clientName: full,
+                      displayName: (prev.displayName === prev.clientName || !prev.displayName) ? full : prev.displayName,
+                    }))
+                    setErrors(prev => { const n = { ...prev }; delete n.lastName; delete n.clientName; return n })
+                  }}
+                  placeholder="Last name"
+                />
+                <FieldError msg={errors.lastName} />
+              </div>
+            </>
+          ) : (
+            <div>
+              <Label required>Client Name</Label>
+              <Input value={form.clientName} onChange={v => { f('clientName')(v); if (form.displayName === form.clientName) f('displayName')(v) }} placeholder="Enter client name" />
+              <FieldError msg={errors.clientName} />
+            </div>
+          )}
           <div>
             <Label>Display Name</Label>
             <Input value={form.displayName} onChange={f('displayName')} placeholder="Short display name" />
           </div>
           <div>
-            <Label required>Organization Type</Label>
-            <Select value={form.orgType} onChange={f('orgType')} options={ORG_TYPES} placeholder="Select type" />
-            <FieldError msg={errors.orgType} />
-          </div>
-          <div>
-            <Label required>Nature of Business</Label>
-            <Select value={form.natureOfBusiness} onChange={f('natureOfBusiness')} options={NATURE_OF_BUSINESS} placeholder="Select nature" />
-            <FieldError msg={errors.natureOfBusiness} />
-          </div>
-          <div>
             <Label>Industry</Label>
             <Select value={form.industry} onChange={f('industry')} options={INDUSTRIES} placeholder="Select industry" />
           </div>
+          {form.industry === 'Others' && (
+            <div>
+              <Label required>Specify Industry</Label>
+              <Input value={form.industryOther} onChange={f('industryOther')} placeholder="Enter industry" />
+              <FieldError msg={errors.industryOther} />
+            </div>
+          )}
           <div>
             <Label required>PAN Number</Label>
             <Input value={form.panNumber} onChange={v => f('panNumber')(v.toUpperCase())} placeholder="AAAAA9999A" maxLength={10} />
@@ -1264,26 +1398,6 @@ export function ClientOnboardPage() {
           })}
         </div>
 
-        {/* BR007 notice */}
-        <div style={{
-          marginTop: 24, padding: '14px 16px', borderRadius: 10,
-          background: '#F0FDF4', border: '1px solid #BBF7D0',
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16,
-        }}>
-          <p style={{ fontSize: 13, color: '#166534', margin: 0 }}>
-            Contract details will be fetched from previous records if available.
-          </p>
-          <button
-            type="button"
-            style={{
-              padding: '6px 14px', borderRadius: 7, border: '1px solid #2F6B4F',
-              background: 'transparent', color: '#2F6B4F', fontSize: 12, fontWeight: 500,
-              cursor: 'pointer', whiteSpace: 'nowrap', fontFamily: 'Inter, sans-serif',
-            }}
-          >
-            Fetch Previous Contract
-          </button>
-        </div>
       </div>
     )
   }
@@ -1975,7 +2089,9 @@ export function ClientOnboardPage() {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px 24px' }}>
             {[
               { k: 'Client Name', v: form.clientName || '—' },
-              { k: 'Organization Type', v: form.orgType || '—' },
+              { k: 'Organization Type', v: form.orgType === 'Others' ? (form.orgTypeOther || 'Others') : (form.orgType || '—') },
+              { k: 'Nature of Business', v: form.natureOfBusiness.length ? form.natureOfBusiness.join(', ') : '—' },
+              { k: 'Industry', v: form.industry === 'Others' ? (form.industryOther || 'Others') : (form.industry || '—') },
               { k: 'PAN', v: form.panNumber || '—' },
               { k: 'Primary Contact', v: form.pc_name || form.primaryContactName || '—' },
               { k: 'Location', v: [form.city, form.state].filter(Boolean).join(', ') || '—' },
